@@ -187,6 +187,6 @@ parameters.
 
 ## Dataset
 
-Evaluation datasets are distributed separately on HuggingFace and are not tracked in
+Evaluation datasets are distributed separately on [HuggingFace](https://huggingface.co/datasets/Aisaka013/CATTest) and are not tracked in
 this repository. Point the smoke test at one with `CATJUDGE_CATTEST_PKL`, or drop it at
 `data/dev/cattest.pkl`.
