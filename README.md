@@ -43,10 +43,17 @@ to the bundled Chromium.
 ## Quick start
 
 ```bash
+# For Docker:
+export PYTHONPATH=/workspace/catjudge:$PYTHONPATH
+export CATJUDGE_CHROME_PATH=$DEFAULT_CHROME_PATH  # /opt/.cache/ms-playwright/default-chrome
+export OPENAI_COMPATIBLE_URL=...                 # your LLM endpoint
+export OPENAI_COMPATIBLE_API_KEY=...             # your API key
+
+# For native (non-Docker):
 export PYTHONPATH=/path/to/this/repo:$PYTHONPATH
 export CATJUDGE_CHROME_PATH=/path/to/chrome      # required
-export OPENAI_COMPATIBLE_URL=...                 # chat-completions endpoint
-export OPENAI_COMPATIBLE_API_KEY=...             # bearer token
+export OPENAI_COMPATIBLE_URL=...                 # your LLM endpoint
+export OPENAI_COMPATIBLE_API_KEY=...             # your API key
 ```
 
 ### 1. Generate the project documentation
