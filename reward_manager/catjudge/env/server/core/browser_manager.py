@@ -220,7 +220,7 @@ class PlaywrightBrowserManager:
             "--disable-notifications",
             "--disable-infobars",
             "--disable-translate",
-            "--disable-features=TranslateUI,Translate,PasswordGeneration,PasswordManagerOnboarding",
+            "--disable-features=TranslateUI,Translate,PasswordGeneration,PasswordManagerOnboarding,PasswordLeakDetection",
             "--lang=en-US",
             "--disable-client-side-phishing-detection",
             "--disable-component-extensions-with-background-pages",
@@ -248,6 +248,21 @@ class PlaywrightBrowserManager:
 
                 self._playwright = await async_playwright().start()
                 self._user_data_dir = tempfile.mkdtemp(prefix="playwright_chrome_")
+                # Turn off Chrome's password manager so the "Save password?" bubble
+                # never covers the page after the agent signs in to a project.
+                try:
+                    import json as _json
+                    _default_dir = os.path.join(self._user_data_dir, "Default")
+                    os.makedirs(_default_dir, exist_ok=True)
+                    with open(os.path.join(_default_dir, "Preferences"), "w") as _f:
+                        _json.dump({
+                            "credentials_enable_service": False,
+                            "credentials_enable_autosignin": False,
+                            "profile": {"password_manager_enabled": False,
+                                        "password_manager_leak_detection": False},
+                        }, _f)
+                except OSError as _e:
+                    logger.warning(f"Could not write Chrome preferences: {_e}")
 
                 # Playwright's `env` *replaces* the child environment instead of
                 # appending: passing only {"DISPLAY": ...} would drop LD_LIBRARY_PATH,

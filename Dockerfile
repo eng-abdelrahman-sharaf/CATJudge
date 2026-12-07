@@ -97,6 +97,10 @@ RUN apt-get update && \
     orca \
     \
     fonts-liberation \
+    fonts-noto-core \
+    fonts-noto-ui-core \
+    fonts-dejavu-core \
+    fonts-kacst \
     xfonts-encodings \
     \
     # Java runtime for Java/Swing projects. The full JDK (not -headless) is
