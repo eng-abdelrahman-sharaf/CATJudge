@@ -1,11 +1,29 @@
+from pathlib import Path
+
 from reward_manager.catjudge import EnvServer, FreeExploreJudge
+
+
+def new_log_dir(base):
+    """Return base if it doesn't exist yet, otherwise base_1, base_2, ..."""
+    base = Path(base)
+    path, n = base, 1
+    while path.exists():
+        path = base.with_name(f"{base.name}_{n}")
+        n += 1
+    path.mkdir(parents=True)
+    return path
+
 
 SITE = "/workspace/catjudge/reward_manager/catjudge/250-ghazal-hr"
 
+log_dir = new_log_dir("/workspace/catjudge/catjudge_logs/site250")
+session_id = log_dir.name.replace("_", "")   # site250, site2501, site2502, ...
+print(f"Logs: {log_dir}")
+
 with EnvServer(port=7999) as srv:
     judge = FreeExploreJudge(
-        session_id="site2501",
-        log_dir="/workspace/catjudge/catjudge_logs/site250",
+        session_id=session_id,
+        log_dir=str(log_dir),
         project_info={
             "project_name": "250-ghazal-hr",
             "project_path": SITE,
