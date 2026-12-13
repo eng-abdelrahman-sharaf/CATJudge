@@ -1,17 +1,18 @@
+import uuid
 from pathlib import Path
 
 from reward_manager.catjudge import EnvServer, FreeExploreJudge
 
 
 def new_log_dir(base):
-    """Return base if it doesn't exist yet, otherwise base_1, base_2, ..."""
+    """Return base with a UUID v7 suffix for concurrent execution."""
     base = Path(base)
-    path, n = base, 1
-    while path.exists():
-        path = base.with_name(f"{base.name}_{n}")
-        n += 1
-    path.mkdir(parents=True)
-    return path
+    while True:
+        unique_id = uuid.uuid7().hex[:8]
+        path = base.with_name(f"{base.name}_{unique_id}")
+        if not path.exists():
+            path.mkdir(parents=True)
+            return path
 
 
 SITE = "/workspace/catjudge/reward_manager/catjudge/250-ghazal-hr"
@@ -47,7 +48,7 @@ with EnvServer(port=7999) as srv:
                 "rm -rf /tmp/ghazal_hr_data",
             ],
         },
-        model="nvidia/nemotron-3.5-super-vl",
+        model="google/gemini-3.1-flash-lite",
         server_url=srv.url,
         max_iter=-1,
     )
