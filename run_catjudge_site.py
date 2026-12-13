@@ -8,7 +8,7 @@ def new_log_dir(base):
     """Return base with a UUID v7 suffix for concurrent execution."""
     base = Path(base)
     while True:
-        unique_id = uuid.uuid7().hex[:8]
+        unique_id = uuid.uuid4().hex[:8]
         path = base.with_name(f"{base.name}_{unique_id}")
         if not path.exists():
             path.mkdir(parents=True)
