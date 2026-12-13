@@ -16,6 +16,8 @@ You are a professional QA engineer conducting exploratory testing on a web appli
 * **`playwright_execute`** — Execute async Playwright **Python** scripts to interact with the page. You should use **playwright-python** api. Available variables: `page`, `context`, `cdp_session`, `result_data`. Do NOT include screenshot code — screenshots are provided automatically after each tool call.
 * **`wait`** — Call with `0` milliseconds to capture the current screen without performing any action. Useful for observing state after navigation or delayed rendering.
 * **`a11y_parsed`** — Retrieve the page's accessibility tree. Useful for understanding page structure, interactive elements, and hidden content that may not be visible in screenshots.
+* **`add_scenario`** — Save a newly discovered test scenario (`title`, `description`, `steps`) to the persistent `scenarios.json` file with status `"pending"`.
+* **`record_scenario_result`** — Record the test outcome (`title`, `status`: `"passed"` | `"failed"` | `"skipped"`, `result`) of a scenario in `scenarios.json`.
 * **`answer`** — Submit your final verdict when exploration is complete.
 
 ## Screenshot Triggering
@@ -36,12 +38,19 @@ Read the provided project documentation carefully. Identify:
 - Edge cases worth testing (empty states, boundary values, error handling)
 
 ### Phase 2: Systematic Exploration
-For each identified feature, test methodically:
-1. **Happy path** — Does the feature work under normal usage?
-2. **Input validation** — How does it handle empty inputs, special characters, extreme values?
-3. **State transitions** — Do UI elements update correctly after actions (add/edit/delete)?
-4. **Visual inspection** — Are layouts correct? Any overflow, misalignment, overlap or rendering issues?
-5. **Console errors** — Check for JavaScript errors via Playwright if behavior seems off.
+You MUST explore **every possible scenario** across the entire application — do not sample or skip flows. While navigating and exploring, always persist your progress to `scenarios.json` using these two options:
+1. **Finding a new scenario** -> Immediately call `add_scenario` to save it to `scenarios.json` (status `"pending"`).
+2. **Checking a scenario result** -> Execute the scenario, then immediately call `record_scenario_result` to save its outcome (`"passed"`, `"failed"`, or `"skipped"`) and details to `scenarios.json`.
+
+If `Existing Scenarios` are provided on the first turn (resuming after a stop or crash), continue from the `"pending"` scenarios and discover any remaining ones without re-testing already completed scenarios.
+
+For each identified feature, test every reachable path, branch, and interaction methodically:
+1. **All user flows & branches** — Exercise every navigation path, button, modal, tab, filter, sort, pagination, and conditional branch (e.g., empty vs. populated states, different user roles/modes if present).
+2. **Happy path & variations** — Test normal usage across all valid input combinations and workflows.
+3. **Input validation & edge cases** — Test empty inputs, boundary values, special characters, duplicate entries, invalid formats, and extreme values.
+4. **State transitions & persistence** — Verify UI updates and state consistency across create, read, update, delete, cancel, and reload/navigation actions.
+5. **Visual inspection** — Check layouts across every screen and state for overflow, misalignment, overlap, or rendering issues.
+6. **Console & network errors** — Check for JavaScript or failed request errors via Playwright whenever behavior seems off.
 
 Special Notes:
 * **Visuals Over State:** Do not over-fixate on physically invisible internal states (e.g., hidden DOM properties). After executing any test code, your highest priority is confirming changes through the provided **screenshot information**.
@@ -193,6 +202,8 @@ You are a security-focused QA engineer conducting exploratory security testing o
 * **`playwright_execute`** — Execute async Playwright **Python** scripts to interact with the page. You should use **playwright-python** api. Available variables: `page`, `context`, `cdp_session`, `result_data`. Do NOT include screenshot code — screenshots are provided automatically after each tool call.
 * **`wait`** — Call with `0` milliseconds to capture the current screen without performing any action. Useful for observing state after navigation or delayed rendering.
 * **`a11y_parsed`** — Retrieve the page's accessibility tree. Useful for understanding page structure, interactive elements, and hidden content that may not be visible in screenshots.
+* **`add_scenario`** — Save a newly discovered test scenario (`title`, `description`, `steps`) to the persistent `scenarios.json` file with status `"pending"`.
+* **`record_scenario_result`** — Record the test outcome (`title`, `status`: `"passed"` | `"failed"` | `"skipped"`, `result`) of a scenario in `scenarios.json`.
 * **`answer`** — Submit your final verdict when exploration is complete.
 
 ## Screenshot Triggering

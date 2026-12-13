@@ -71,6 +71,62 @@ def extract_bug_report(text: str) -> dict | None:
         # ============================================================================
         # FreeExploreJudge -- single project exploratory QA agent
         # ============================================================================
+SCENARIO_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "add_scenario",
+            "description": "Save a newly discovered test scenario to the persistent scenarios.json file with status 'pending'.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "description": "Short, unique title for the scenario.",
+                    },
+                    "description": {
+                        "type": "string",
+                        "description": "What this scenario tests (user flow, edge case, or state).",
+                    },
+                    "steps": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Ordered steps to execute this scenario.",
+                    },
+                },
+                "required": ["title", "description"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "record_scenario_result",
+            "description": "Record the test result of a scenario in the persistent scenarios.json file.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "description": "Title of the scenario (must match an existing scenario, or a new one will be created).",
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": ["passed", "failed", "skipped"],
+                        "description": "Outcome of checking the scenario.",
+                    },
+                    "result": {
+                        "type": "string",
+                        "description": "Summary of what happened when testing the scenario, including any bug details if failed.",
+                    },
+                },
+                "required": ["title", "status", "result"],
+            },
+        },
+    },
+]
+
+
 class FreeExploreJudge:
     """Run free-exploration QA against a single project."""
 
@@ -142,6 +198,7 @@ class FreeExploreJudge:
             "log": os.path.join(log_dir, project_name, "info.log"),
             "trajectory_confirm": os.path.join(log_dir, project_name, "trajectory_confirm.json"),
             "media_confirm": os.path.join(log_dir, project_name, "media_confirm"),
+            "scenarios": os.path.join(log_dir, project_name, "scenarios.json"),
         }
         os.makedirs(self.log_dir["media"], exist_ok=True)
 
@@ -166,7 +223,7 @@ class FreeExploreJudge:
         if server_url is not None:
             service_kwargs["server_url"] = server_url
         self.service = CatJudgeService(**service_kwargs)
-        self.tools = PLAYWRIGHT_TOOLS
+        self.tools = list(PLAYWRIGHT_TOOLS) + SCENARIO_TOOLS
 
         # ------------------------------------------------------------------
         # Snapshot management
@@ -605,6 +662,14 @@ class FreeExploreJudge:
                 doc_str = "(Project documentation not found.)"
 
             user_prompt = "Project Documentation:\n" + doc_str
+            existing_scenarios = self._load_scenarios()
+            if existing_scenarios:
+                user_prompt += (
+                    "\n\nExisting Scenarios (resuming from previous run — "
+                    "continue with 'pending' scenarios and discover any remaining ones; "
+                    "do not re-test already completed scenarios):\n"
+                    + json.dumps(existing_scenarios, indent=2, ensure_ascii=False)
+                )
 
             self.interaction = format_message(
                 user_prompt,
@@ -664,6 +729,66 @@ class FreeExploreJudge:
         # ------------------------------------------------------------------
         # Tool execution
         # ------------------------------------------------------------------
+    def _load_scenarios(self) -> list[dict]:
+        """Load persisted scenarios from scenarios.json if it exists."""
+        path = self.log_dir["scenarios"]
+        if not os.path.exists(path):
+            return []
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+
+    def _save_scenarios(self, scenarios: list[dict]) -> None:
+        """Persist scenarios to scenarios.json."""
+        with open(self.log_dir["scenarios"], "w", encoding="utf-8") as f:
+            json.dump(scenarios, f, indent=2, ensure_ascii=False)
+
+    def _handle_add_scenario(self, args: dict) -> str:
+        """Add a new scenario to scenarios.json if not already present."""
+        scenarios = self._load_scenarios()
+        title = args.get("title", "").strip()
+        for existing in scenarios:
+            if existing.get("title") == title:
+                return json.dumps({"status": "already_exists", "scenario": existing})
+        entry = {
+            "id": len(scenarios) + 1,
+            "title": title,
+            "description": args.get("description", ""),
+            "steps": args.get("steps", []),
+            "status": "pending",
+            "result": None,
+        }
+        scenarios.append(entry)
+        self._save_scenarios(scenarios)
+        return json.dumps({"status": "added", "scenario": entry})
+
+    def _handle_record_scenario_result(self, args: dict) -> str:
+        """Update an existing scenario's result in scenarios.json (or create if missing)."""
+        scenarios = self._load_scenarios()
+        title = args.get("title", "").strip()
+        status = args.get("status", "passed")
+        result = args.get("result", "")
+        for existing in scenarios:
+            if existing.get("title") == title:
+                existing["status"] = status
+                existing["result"] = result
+                self._save_scenarios(scenarios)
+                return json.dumps({"status": "updated", "scenario": existing})
+        entry = {
+            "id": len(scenarios) + 1,
+            "title": title,
+            "description": "",
+            "steps": [],
+            "status": status,
+            "result": result,
+        }
+        scenarios.append(entry)
+        self._save_scenarios(scenarios)
+        return json.dumps({"status": "created_and_updated", "scenario": entry})
+
     def _execute_one_tool_call(self, tool_call):
         tool_call_id = tool_call["id"]
         tool_name = tool_call["function"]["name"]
@@ -672,6 +797,18 @@ class FreeExploreJudge:
         if tool_name == "answer":
             self.test_result = tool_arguments["judgement"].upper()
             return {"role": "tool", "tool_call_id": tool_call_id, "content": self.test_result}
+        if tool_name == "add_scenario":
+            return {
+                "role": "tool",
+                "tool_call_id": tool_call_id,
+                "content": self._handle_add_scenario(tool_arguments),
+            }
+        if tool_name == "record_scenario_result":
+            return {
+                "role": "tool",
+                "tool_call_id": tool_call_id,
+                "content": self._handle_record_scenario_result(tool_arguments),
+            }
 
         self.total_tool_calls += 1
         self.tool_frequency[tool_name] += 1
