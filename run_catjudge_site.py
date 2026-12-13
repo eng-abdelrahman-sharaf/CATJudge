@@ -15,7 +15,7 @@ def new_log_dir(base):
             return path
 
 
-SITE = "/workspace/catjudge/reward_manager/catjudge/250-ghazal-hr"
+SITE = "/workspace/catjudge/samples/01-leave-validation-ui"
 
 log_dir = new_log_dir("/workspace/catjudge/catjudge_logs/site250")
 session_id = log_dir.name.replace("_", "")   # site250, site2501, site2502, ...
