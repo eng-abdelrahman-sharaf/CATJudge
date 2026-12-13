@@ -38,6 +38,8 @@ reward_manager/catjudge/env/server/log/
 # Datasets — distributed separately, not tracked here
 /data/
 *.pkl
+/catjudge_logs/
+/samples/
 
 # Playwright archives for the Dockerfile's offline install path
 /playwright-bundles/
